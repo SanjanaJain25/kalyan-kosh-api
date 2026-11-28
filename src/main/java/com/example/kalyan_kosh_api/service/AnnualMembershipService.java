@@ -618,26 +618,57 @@ public class AnnualMembershipService {
     }
 
     private User validateMemberIdentity(String memberId, String mobileNumber) {
-        String cleanMemberId = normalizeRequired(memberId, "Member ID is required.");
+        String cleanMemberId = normalizeOptional(memberId);
         String cleanMobile = digitsOnly(mobileNumber);
 
-        if (cleanMobile.length() < 10) {
-            throw ApiException.validationError("Please enter a valid registered mobile number.");
+        boolean hasMemberId = cleanMemberId != null && !cleanMemberId.isBlank();
+        boolean hasMobile = cleanMobile != null && !cleanMobile.isBlank();
+
+        if (!hasMemberId && !hasMobile) {
+            throw ApiException.validationError(
+                    "Please enter either Member ID or registered mobile number."
+            );
         }
 
-        User user = userRepository.findByIdIgnoreCaseValue(cleanMemberId)
-                .orElseThrow(() -> ApiException.notFound(
-                        "Member ID or registered mobile number does not match."
-                ));
+        if (hasMobile && cleanMobile.length() < 10) {
+            throw ApiException.validationError(
+                    "Please enter a valid registered mobile number."
+            );
+        }
+
+        User user;
+
+        if (hasMemberId) {
+            user = userRepository.findByIdIgnoreCaseValue(cleanMemberId)
+                    .orElseThrow(() -> ApiException.notFound(
+                            "No member found with the provided Member ID."
+                    ));
+
+            // When both values are supplied, keep the extra safety check.
+            if (hasMobile) {
+                String storedMobile = digitsOnly(user.getMobileNumber());
+                if (!lastTenDigits(storedMobile).equals(lastTenDigits(cleanMobile))) {
+                    throw ApiException.notFound(
+                            "Member ID and registered mobile number do not belong to the same member."
+                    );
+                }
+            }
+        } else {
+            String lastTen = lastTenDigits(cleanMobile);
+
+            // User mobile numbers are normally stored as 10 digits. The +91 fallbacks
+            // keep lookup tolerant of older records without changing existing data.
+            user = userRepository.findByMobileNumber(lastTen)
+                    .or(() -> userRepository.findByMobileNumber("91" + lastTen))
+                    .or(() -> userRepository.findByMobileNumber("+91" + lastTen))
+                    .orElseThrow(() -> ApiException.notFound(
+                            "No member found with the provided registered mobile number."
+                    ));
+        }
 
         if (user.getStatus() == UserStatus.DELETED
                 || user.getMemberStatus() == MemberStatus.DECEASED) {
-            throw ApiException.notFound("Member ID or registered mobile number does not match.");
-        }
-
-        String storedMobile = digitsOnly(user.getMobileNumber());
-        if (!lastTenDigits(storedMobile).equals(lastTenDigits(cleanMobile))) {
-            throw ApiException.notFound("Member ID or registered mobile number does not match.");
+            throw ApiException.notFound("Member is not eligible for Jivandan payment.");
         }
 
         return user;
