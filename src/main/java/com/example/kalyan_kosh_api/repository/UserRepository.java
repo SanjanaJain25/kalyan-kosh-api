@@ -20,6 +20,8 @@ import com.example.kalyan_kosh_api.dto.UserLookupResponse;
 
 public interface UserRepository extends JpaRepository<User, String>, JpaSpecificationExecutor<User> {
     Optional<User> findByMobileNumber(String mobile);
+    @Query("SELECT u FROM User u WHERE LOWER(u.id) = LOWER(:userId)")
+    Optional<User> findByIdIgnoreCaseValue(@Param("userId") String userId);
     Optional<User> findByEmail(String email);
     Optional<User> findByDepartmentUniqueId(String departmentUniqueId);
 @Query("SELECT u FROM User u WHERE u.role = :role AND (u.status IS NULL OR u.status <> com.example.kalyan_kosh_api.entity.UserStatus.DELETED) ORDER BY u.createdAt ASC")

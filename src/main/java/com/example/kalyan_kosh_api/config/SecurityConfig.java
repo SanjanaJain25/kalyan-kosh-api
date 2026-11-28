@@ -134,6 +134,8 @@ public JwtAuthFilter jwtAuthFilter() {
 .requestMatchers("/api/security/**").authenticated()
                         // Public endpoints - Email OTP
                         .requestMatchers("/api/auth/email-otp/**").permitAll()
+.requestMatchers("/api/public/jivandan/**").permitAll()
+.requestMatchers(HttpMethod.POST, "/api/payments/razorpay/webhook").permitAll()
 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                         // Public endpoints - Locations
                         .requestMatchers("/api/locations/**").permitAll()

@@ -43,7 +43,7 @@ public class PortalHeaderFilter extends OncePerRequestFilter {
             PortalCode portalCode;
 
             if (headerValue == null || headerValue.isBlank()) {
-                if (properties.isRequireHeader()) {
+                if (properties.isRequireHeader() && !isExternalJivandanRoute(request)) {
                     writePortalResponse(
                             response,
                             HttpServletResponse.SC_BAD_REQUEST,
@@ -52,6 +52,9 @@ public class PortalHeaderFilter extends OncePerRequestFilter {
                     );
                     return;
                 }
+                // Razorpay webhook/callback cannot be relied on to send our custom portal header.
+                // Jivandan is a TAB1 feature, so external payment callbacks use the configured
+                // default portal (TAB1 in the current deployment).
                 portalCode = properties.getDefaultPortalCode();
             } else {
                 portalCode = PortalCode.fromValue(headerValue);
@@ -91,6 +94,12 @@ public class PortalHeaderFilter extends OncePerRequestFilter {
         } finally {
             PortalContext.clear();
         }
+    }
+
+    private boolean isExternalJivandanRoute(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        return "/api/payments/razorpay/webhook".equals(uri)
+                || "/api/public/jivandan/payment/callback".equals(uri);
     }
 
     private void writePortalResponse(
