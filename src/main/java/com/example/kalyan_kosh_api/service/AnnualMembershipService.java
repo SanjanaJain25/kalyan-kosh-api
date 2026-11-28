@@ -160,66 +160,71 @@ public class AnnualMembershipService {
         return toStatusResponse(payment, membership);
     }
 
-    @Transactional(readOnly = true)
-    public PageResponse<PublicJivandanMemberResponse> getPublicMembers(
-            String sambhagId,
-            String districtId,
-            String blockId,
-            String name,
-            String mobile,
-            String userId,
-            int page,
-            int size
-    ) {
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.min(Math.max(size, 1), 100);
-        Pageable pageable = PageRequest.of(safePage, safeSize);
+   @Transactional(readOnly = true)
+public PageResponse<PublicJivandanMemberResponse> getPublicMembers(
+        String sambhagId,
+        String districtId,
+        String blockId,
+        String name,
+        String mobile,
+        String userId,
+        int page,
+        int size
+) {
+    int safePage = Math.max(page, 0);
+    int safeSize = Math.min(Math.max(size, 1), 100);
 
-        UUID cleanSambhagId = parseOptionalUuid(sambhagId, "sambhagId");
-        UUID cleanDistrictId = parseOptionalUuid(districtId, "districtId");
-        UUID cleanBlockId = parseOptionalUuid(blockId, "blockId");
+    Pageable pageable = PageRequest.of(safePage, safeSize);
 
-        Page<User> userPage = userRepository.findAllWithFilters(
-                cleanSambhagId,
-                cleanDistrictId,
-                cleanBlockId,
-                normalizeOptional(name),
-                normalizeOptional(mobile),
-                normalizeOptional(userId),
-                pageable
-        );
+    UUID cleanSambhagId = parseOptionalUuid(sambhagId, "sambhagId");
+    UUID cleanDistrictId = parseOptionalUuid(districtId, "districtId");
+    UUID cleanBlockId = parseOptionalUuid(blockId, "blockId");
 
-        List<String> userIds = userPage.getContent().stream()
-                .map(User::getId)
-                .toList();
+    // Fetch Jivan Dan members with latest successful payments first
+    Page<User> userPage = userRepository.findJivandanMembersWithFilters(
+            cleanSambhagId,
+            cleanDistrictId,
+            cleanBlockId,
+            normalizeOptional(name),
+            normalizeOptional(mobile),
+            normalizeOptional(userId),
+            pageable
+    );
 
-        Map<String, AnnualMembership> latestMembershipByUser = new HashMap<>();
-        if (!userIds.isEmpty()) {
-            membershipRepository.findForUsersOrdered(userIds).forEach(membership ->
-                    latestMembershipByUser.putIfAbsent(
-                            membership.getUser().getId(),
-                            membership
-                    )
-            );
-        }
+    List<String> userIds = userPage.getContent().stream()
+            .map(User::getId)
+            .toList();
 
-        List<PublicJivandanMemberResponse> rows = userPage.getContent().stream()
-                .map(user -> toPublicMemberResponse(
-                        user,
-                        latestMembershipByUser.get(user.getId())
-                ))
-                .toList();
+    Map<String, AnnualMembership> latestMembershipByUser = new HashMap<>();
 
-        return new PageResponse<>(
-                rows,
-                userPage.getNumber(),
-                userPage.getSize(),
-                userPage.getTotalElements(),
-                userPage.getTotalPages(),
-                userPage.isLast(),
-                userPage.isFirst()
-        );
+    if (!userIds.isEmpty()) {
+        membershipRepository.findForUsersOrdered(userIds)
+                .forEach(membership ->
+                        latestMembershipByUser.putIfAbsent(
+                                membership.getUser().getId(),
+                                membership
+                        )
+                );
     }
+
+    List<PublicJivandanMemberResponse> rows = userPage.getContent()
+            .stream()
+            .map(user -> toPublicMemberResponse(
+                    user,
+                    latestMembershipByUser.get(user.getId())
+            ))
+            .toList();
+
+    return new PageResponse<>(
+            rows,
+            userPage.getNumber(),
+            userPage.getSize(),
+            userPage.getTotalElements(),
+            userPage.getTotalPages(),
+            userPage.isLast(),
+            userPage.isFirst()
+    );
+}
 
     @Transactional(readOnly = true)
     public JivandanSummaryResponse getSummary() {

@@ -480,7 +480,75 @@ List<User> searchAllNonDonorsForExportScoped(
                   AND (:userId IS NULL OR LOWER(COALESCE(u.id, '')) LIKE LOWER(CONCAT('%', :userId, '%')))
                 """
 )
+
 Page<User> findAllWithFilters(
+        @Param("sambhagId") UUID sambhagId,
+        @Param("districtId") UUID districtId,
+        @Param("blockId") UUID blockId,
+        @Param("name") String name,
+        @Param("mobile") String mobile,
+        @Param("userId") String userId,
+        Pageable pageable
+);
+
+// Jivan Dan members - latest successful payments first
+@Query(
+    value = """
+            SELECT u
+            FROM User u
+            LEFT JOIN FETCH u.departmentState s
+            LEFT JOIN FETCH u.departmentSambhag sa
+            LEFT JOIN FETCH u.departmentDistrict d
+            LEFT JOIN FETCH u.departmentBlock b
+            LEFT JOIN FETCH u.assignedDeathCase adc
+            WHERE (
+                u.status IS NULL
+                OR u.status <> com.example.kalyan_kosh_api.entity.UserStatus.DELETED
+            )
+              AND (:sambhagId IS NULL OR sa.id = :sambhagId)
+              AND (:districtId IS NULL OR d.id = :districtId)
+              AND (:blockId IS NULL OR b.id = :blockId)
+              AND (
+                    :name IS NULL
+                    OR LOWER(CONCAT(COALESCE(u.name, ''), ' ', COALESCE(u.surname, ''))) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR LOWER(COALESCE(u.name, '')) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR LOWER(COALESCE(u.surname, '')) LIKE LOWER(CONCAT('%', :name, '%'))
+              )
+              AND (:mobile IS NULL OR COALESCE(u.mobileNumber, '') LIKE CONCAT('%', :mobile, '%'))
+              AND (:userId IS NULL OR LOWER(COALESCE(u.id, '')) LIKE LOWER(CONCAT('%', :userId, '%')))
+            ORDER BY (
+                SELECT MAX(p.paidAt)
+                FROM AnnualMembershipPayment p
+                WHERE p.user.id = u.id
+                  AND p.status = com.example.kalyan_kosh_api.entity.AnnualMembershipPaymentStatus.PAID
+            ) DESC NULLS LAST,
+            u.createdAt DESC,
+            u.id ASC
+            """,
+    countQuery = """
+            SELECT COUNT(u)
+            FROM User u
+            LEFT JOIN u.departmentSambhag sa
+            LEFT JOIN u.departmentDistrict d
+            LEFT JOIN u.departmentBlock b
+            WHERE (
+                u.status IS NULL
+                OR u.status <> com.example.kalyan_kosh_api.entity.UserStatus.DELETED
+            )
+              AND (:sambhagId IS NULL OR sa.id = :sambhagId)
+              AND (:districtId IS NULL OR d.id = :districtId)
+              AND (:blockId IS NULL OR b.id = :blockId)
+              AND (
+                    :name IS NULL
+                    OR LOWER(CONCAT(COALESCE(u.name, ''), ' ', COALESCE(u.surname, ''))) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR LOWER(COALESCE(u.name, '')) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR LOWER(COALESCE(u.surname, '')) LIKE LOWER(CONCAT('%', :name, '%'))
+              )
+              AND (:mobile IS NULL OR COALESCE(u.mobileNumber, '') LIKE CONCAT('%', :mobile, '%'))
+              AND (:userId IS NULL OR LOWER(COALESCE(u.id, '')) LIKE LOWER(CONCAT('%', :userId, '%')))
+            """
+)
+Page<User> findJivandanMembersWithFilters(
         @Param("sambhagId") UUID sambhagId,
         @Param("districtId") UUID districtId,
         @Param("blockId") UUID blockId,
