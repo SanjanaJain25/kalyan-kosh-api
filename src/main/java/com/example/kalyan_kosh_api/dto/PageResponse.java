@@ -1,5 +1,7 @@
 package com.example.kalyan_kosh_api.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 
 public class PageResponse<T> {
@@ -10,6 +12,10 @@ public class PageResponse<T> {
     private int totalPages;
     private boolean last;
     private boolean first;
+
+    // Optional status counts for the public Jivandan members listing.
+    private Long activeCount;
+    private Long inactiveCount;
 
     public PageResponse() {}
 
@@ -46,4 +52,12 @@ public class PageResponse<T> {
 
     public boolean isFirst() { return first; }
     public void setFirst(boolean first) { this.first = first; }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Long getActiveCount() { return activeCount; }
+    public void setActiveCount(Long activeCount) { this.activeCount = activeCount; }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Long getInactiveCount() { return inactiveCount; }
+    public void setInactiveCount(Long inactiveCount) { this.inactiveCount = inactiveCount; }
 }

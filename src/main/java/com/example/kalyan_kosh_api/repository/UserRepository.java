@@ -558,6 +558,57 @@ Page<User> findJivandanMembersWithFilters(
         Pageable pageable
 );
 
+// Count active annual memberships across all records matching the public list filters.
+@Query("""
+            SELECT COUNT(u)
+            FROM User u
+            LEFT JOIN u.departmentSambhag sa
+            LEFT JOIN u.departmentDistrict d
+            LEFT JOIN u.departmentBlock b
+            WHERE (
+                u.status IS NULL
+                OR u.status <> com.example.kalyan_kosh_api.entity.UserStatus.DELETED
+            )
+              AND (:sambhagId IS NULL OR sa.id = :sambhagId)
+              AND (:districtId IS NULL OR d.id = :districtId)
+              AND (:blockId IS NULL OR b.id = :blockId)
+              AND (
+                    :name IS NULL
+                    OR LOWER(CONCAT(COALESCE(u.name, ''), ' ', COALESCE(u.surname, ''))) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR LOWER(COALESCE(u.name, '')) LIKE LOWER(CONCAT('%', :name, '%'))
+                    OR LOWER(COALESCE(u.surname, '')) LIKE LOWER(CONCAT('%', :name, '%'))
+              )
+              AND (:mobile IS NULL OR COALESCE(u.mobileNumber, '') LIKE CONCAT('%', :mobile, '%'))
+              AND (:userId IS NULL OR LOWER(COALESCE(u.id, '')) LIKE LOWER(CONCAT('%', :userId, '%')))
+              AND EXISTS (
+                  SELECT m.id
+                  FROM AnnualMembership m
+                  WHERE m.user.id = u.id
+                    AND m.startDate <= :today
+                    AND m.endDate >= :today
+                    AND m.status <> com.example.kalyan_kosh_api.entity.AnnualMembershipStatus.CANCELLED
+                    AND NOT EXISTS (
+                        SELECT newer.id
+                        FROM AnnualMembership newer
+                        WHERE newer.user.id = u.id
+                          AND (
+                              newer.startDate > m.startDate
+                              OR (newer.startDate = m.startDate AND newer.id > m.id)
+                          )
+                    )
+              )
+            """)
+long countActiveJivandanMembersWithFilters(
+        @Param("sambhagId") UUID sambhagId,
+        @Param("districtId") UUID districtId,
+        @Param("blockId") UUID blockId,
+        @Param("name") String name,
+        @Param("mobile") String mobile,
+        @Param("userId") String userId,
+        @Param("today") LocalDate today
+);
+
+
 @Query("""
     SELECT u
     FROM User u

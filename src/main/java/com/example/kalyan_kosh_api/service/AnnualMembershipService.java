@@ -175,6 +175,7 @@ public PageResponse<PublicJivandanMemberResponse> getPublicMembers(
     int safeSize = Math.min(Math.max(size, 1), 100);
 
     Pageable pageable = PageRequest.of(safePage, safeSize);
+    LocalDate today = LocalDate.now(BUSINESS_ZONE);
 
     UUID cleanSambhagId = parseOptionalUuid(sambhagId, "sambhagId");
     UUID cleanDistrictId = parseOptionalUuid(districtId, "districtId");
@@ -211,19 +212,35 @@ public PageResponse<PublicJivandanMemberResponse> getPublicMembers(
             .stream()
             .map(user -> toPublicMemberResponse(
                     user,
-                    latestMembershipByUser.get(user.getId())
+                    latestMembershipByUser.get(user.getId()),
+                    today
             ))
             .toList();
 
-    return new PageResponse<>(
+    long totalMembers = userPage.getTotalElements();
+    long activeCount = userRepository.countActiveJivandanMembersWithFilters(
+            cleanSambhagId,
+            cleanDistrictId,
+            cleanBlockId,
+            normalizeOptional(name),
+            normalizeOptional(mobile),
+            normalizeOptional(userId),
+            today
+    );
+
+    PageResponse<PublicJivandanMemberResponse> response = new PageResponse<>(
             rows,
             userPage.getNumber(),
             userPage.getSize(),
-            userPage.getTotalElements(),
+            totalMembers,
             userPage.getTotalPages(),
             userPage.isLast(),
             userPage.isFirst()
     );
+
+    response.setActiveCount(activeCount);
+    response.setInactiveCount(totalMembers - activeCount);
+    return response;
 }
 
     @Transactional(readOnly = true)
@@ -709,12 +726,10 @@ public PageResponse<PublicJivandanMemberResponse> getPublicMembers(
 
     private PublicJivandanMemberResponse toPublicMemberResponse(
             User user,
-            AnnualMembership membership
+            AnnualMembership membership,
+            LocalDate today
     ) {
-        String state = currentMembershipState(
-                membership,
-                LocalDate.now(BUSINESS_ZONE)
-        );
+        String state = currentMembershipState(membership, today);
 
         return PublicJivandanMemberResponse.builder()
                 .id(user.getId())
