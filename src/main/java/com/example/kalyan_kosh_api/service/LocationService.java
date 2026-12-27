@@ -13,6 +13,8 @@ import com.example.kalyan_kosh_api.repository.DistrictRepository;
 import com.example.kalyan_kosh_api.repository.SambhagRepository;
 import com.example.kalyan_kosh_api.repository.StateRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.Cacheable;
+import com.example.kalyan_kosh_api.config.CacheConfig;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -35,6 +37,8 @@ public class LocationService {
     }
 
     // ========== STATE METHODS ==========
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_LOCATIONS,
+            key = "T(com.example.kalyan_kosh_api.portal.PortalContext).get().name() + ':states'", sync = true)
     public List<StateDto> getAllStates() {
         return stateRepository.findAll().stream()
                 .map(s -> new StateDto(s.getId().toString(), s.getName(), s.getCode()))
@@ -66,6 +70,8 @@ public class LocationService {
                 .collect(Collectors.toList());
     }
 
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_LOCATIONS,
+            key = "T(com.example.kalyan_kosh_api.portal.PortalContext).get().name() + ':districts'", sync = true)
     public List<DistrictDto> getAllDistricts() {
         return districtRepository.findAll().stream()
                 .map(d -> new DistrictDto(d.getId(), d.getName()))
@@ -100,6 +106,8 @@ public class LocationService {
     }
 
     // ========== HIERARCHY METHOD ==========
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_LOCATIONS,
+            key = "T(com.example.kalyan_kosh_api.portal.PortalContext).get().name() + ':hierarchy'", sync = true)
     public Map<String, Object> getCompleteHierarchy() {
         Map<String, Object> result = new LinkedHashMap<>();
 

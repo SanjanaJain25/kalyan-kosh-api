@@ -3,6 +3,8 @@ package com.example.kalyan_kosh_api.config;
 import com.example.kalyan_kosh_api.security.CustomUserDetailsService;
 import com.example.kalyan_kosh_api.security.JwtAuthFilter;
 import com.example.kalyan_kosh_api.security.JwtUtil;
+import com.example.kalyan_kosh_api.security.RateLimitFilter;
+import org.springframework.beans.factory.annotation.Value;
 import com.example.kalyan_kosh_api.portal.PortalAvailabilityRegistry;
 import com.example.kalyan_kosh_api.portal.PortalDatabaseProperties;
 import com.example.kalyan_kosh_api.portal.PortalHeaderFilter;
@@ -94,13 +96,36 @@ public JwtAuthFilter jwtAuthFilter() {
     }
 
     @Bean
+    public RateLimitFilter rateLimitFilter(
+            @Value("${app.rate-limit.enabled:true}") boolean enabled,
+            @Value("${app.rate-limit.trust-loopback-proxy:false}") boolean trustLoopbackProxy,
+            @Value("${app.rate-limit.registration-per-minute:5}") int registrationPerMinute,
+            @Value("${app.rate-limit.registration-global-per-minute:30}") int registrationGlobalPerMinute,
+            @Value("${app.rate-limit.login-per-minute:12}") int loginPerMinute,
+            @Value("${app.rate-limit.otp-per-minute:5}") int otpPerMinute,
+            @Value("${app.rate-limit.password-recovery-per-minute:5}") int recoveryPerMinute,
+            @Value("${app.rate-limit.max-ip-entries:50000}") long maxIpEntries) {
+        return new RateLimitFilter(enabled, trustLoopbackProxy, registrationPerMinute,
+                registrationGlobalPerMinute, loginPerMinute, otpPerMinute, recoveryPerMinute,
+                maxIpEntries);
+    }
+
+    // Run the filter once inside Spring Security instead of as a second servlet filter.
+    @Bean
+    public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
+        FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimitFilter rateLimitFilter)
             throws Exception {
 
         return http
@@ -234,6 +259,7 @@ public JwtAuthFilter jwtAuthFilter() {
                         UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(portalHeaderFilter(),
                         JwtAuthFilter.class)
+                .addFilterBefore(rateLimitFilter, PortalHeaderFilter.class)
 
                 .build();
     }
@@ -280,7 +306,7 @@ public CorsConfigurationSource corsConfigurationSource() {
     ));
 
     configuration.setAllowedHeaders(List.of("*"));
-    configuration.setExposedHeaders(List.of("Authorization", "X-Portal-Code"));
+    configuration.setExposedHeaders(List.of("Authorization", "X-Portal-Code", "Retry-After"));
     configuration.setAllowCredentials(true); // works now
     configuration.setMaxAge(3600L);
 

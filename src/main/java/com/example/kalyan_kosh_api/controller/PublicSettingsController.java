@@ -1,6 +1,8 @@
 package com.example.kalyan_kosh_api.controller;
 
 import com.example.kalyan_kosh_api.service.SystemSettingService;
+import com.example.kalyan_kosh_api.config.CacheConfig;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,6 +37,8 @@ public Map<String, String> getHomeDisplayContent() {
         );
     }
     @GetMapping("/home-stats")
+    @Cacheable(cacheNames = CacheConfig.PUBLIC_HOME_STATS,
+            key = "T(com.example.kalyan_kosh_api.portal.PortalContext).get().name()", sync = true)
 public Map<String, Object> getHomeStats() {
     return settingService.getHomeStatsSettings();
 }
