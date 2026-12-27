@@ -6,6 +6,7 @@ import com.example.kalyan_kosh_api.dto.UpdatePasswordRequest;
 import com.example.kalyan_kosh_api.dto.UpdateUserRequest;
 import com.example.kalyan_kosh_api.dto.UserResponse;
 import com.example.kalyan_kosh_api.service.UserService;
+import com.example.kalyan_kosh_api.service.TurnstileVerificationService;
 import com.example.kalyan_kosh_api.dto.manager.ManagerAreaScope;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -33,6 +34,7 @@ import com.example.kalyan_kosh_api.dto.PublicUserResponse;
 public class UserController {
 private final SystemSettingService systemSettingService;
 private final UserService userService;
+private final TurnstileVerificationService turnstileVerificationService;
 private final UserRepository userRepository;
 private final ExportMobilePermissionService exportMobilePermissionService;
 private final ManagerScopeService managerScopeService;
@@ -41,9 +43,11 @@ private final ManagerScopeService managerScopeService;
         SystemSettingService systemSettingService,
         UserRepository userRepository,
         ExportMobilePermissionService exportMobilePermissionService,
-        ManagerScopeService managerScopeService
+        ManagerScopeService managerScopeService,
+        TurnstileVerificationService turnstileVerificationService
 ) {
     this.userService = userService;
+    this.turnstileVerificationService = turnstileVerificationService;
     this.systemSettingService = systemSettingService;
     this.userRepository = userRepository;
     this.managerScopeService = managerScopeService;
@@ -85,6 +89,7 @@ private Role getCurrentUserRole() {
 }   // REGISTER USER
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
+        turnstileVerificationService.verifyRegistration(req.getCaptchaToken());
         try {
             UserResponse user = userService.register(req);
             return ResponseEntity.ok(user);

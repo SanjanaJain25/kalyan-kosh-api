@@ -20,6 +20,7 @@ import org.springframework.security.core.Authentication;
 import java.util.Map;
 import java.util.HashMap;
 import com.example.kalyan_kosh_api.repository.UserRepository;
+import com.example.kalyan_kosh_api.service.TurnstileVerificationService;
 import java.util.Map;
 
 @RestController
@@ -28,9 +29,12 @@ public class AuthController {
 
     private final AuthService authService;
 private final UserRepository userRepo;
-    public AuthController(AuthService authService, UserRepository userRepo) {
+private final TurnstileVerificationService turnstileVerificationService;
+    public AuthController(AuthService authService, UserRepository userRepo,
+                          TurnstileVerificationService turnstileVerificationService) {
     this.authService = authService;
     this.userRepo = userRepo;
+    this.turnstileVerificationService = turnstileVerificationService;
 }
 
     @PostMapping("/login")
@@ -116,6 +120,7 @@ public ResponseEntity<?> checkUnique(
 }
 @PostMapping("/register")
 public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest req) {
+    turnstileVerificationService.verifyRegistration(req.getCaptchaToken());
     try {
         User user = authService.registerAfterOtp(req);
         return ResponseEntity.ok(user);

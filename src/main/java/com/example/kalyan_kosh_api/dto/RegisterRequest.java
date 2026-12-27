@@ -1,5 +1,7 @@
 package com.example.kalyan_kosh_api.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * DTO for registration request - fields match your User entity.
  * Note: dateOfBirth, joiningDate, retirementDate are accepted as ISO string (yyyy-MM-dd) and parsed in service.
@@ -35,9 +37,14 @@ public class RegisterRequest {
     private String nominee1Relation;
     private String nominee2Name;
     private String nominee2Relation;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String captchaToken;
 
     // Default constructor
     public RegisterRequest() {}
+
+    public String getCaptchaToken() { return captchaToken; }
+    public void setCaptchaToken(String captchaToken) { this.captchaToken = captchaToken; }
 
     // Getters and setters
     public String getName() { return name; }
